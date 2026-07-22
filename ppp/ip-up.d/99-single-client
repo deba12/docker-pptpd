@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs on every ppp interface up event. In PTP_TUN mode, only one client
+# is expected at a time; kill any other running pppd session so a new
+# connection always preempts a stale/old one instead of being rejected.
+[ -n "${PTP_TUN}" ] || exit 0
+
+self="$PPPD_PID"
+for pid in $(pgrep -f '^(/usr/sbin/)?pppd'); do
+    [ "$pid" = "$self" ] && continue
+    kill "$pid" 2>/dev/null && echo "PTP_TUN: killed previous pppd session (pid $pid)"
+done
+
+exit 0
