@@ -1,10 +1,4 @@
-## This project is no longer supported and will be moved to the archive
-
 **Warning**: The PPTP protocol is inherently insecure
-
-[![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2Fdeba12%2Fdocker-pptpd.svg?type=shield)](https://app.fossa.io/projects/git%2Bgithub.com%2Fdeba12%2Fdocker-pptpd?ref=badge_shield)
-
-[Github](https://github.com/deba12/docker-pptpd)
 
 # VPN (PPTP) server for Docker
 
