@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- `docker-compose.test.yml`: integration-test harness that builds and runs this repo alongside
+  `../docker-pptp-client` (as a sibling checkout) to exercise `SINGLE` mode end-to-end.
+
 ### Fixed
 
 - `SINGLE` mode (renamed from `PTP_TUN`) now actually preempts an existing session on reconnect,

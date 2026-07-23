@@ -128,3 +128,19 @@ docker run -d --cap-add=NET_ADMIN --device=/dev/ppp --net=host \
   --name=pptpd-tun deba12/pptpd
 docker logs pptpd-tun
 ```
+
+To exercise `SINGLE` mode end-to-end (server + a real dialing client), `docker-compose.test.yml`
+builds this repo and `../docker-pptp-client` (must exist as a sibling checkout) and runs both with
+host networking:
+
+```
+docker-compose -f docker-compose.test.yml up -d --build
+docker-compose -f docker-compose.test.yml logs -f pptp-client
+docker-compose -f docker-compose.test.yml down
+```
+
+(`docker compose`, the v2 plugin, isn't installed everywhere this repo is tested — the Debian
+package `docker-compose` (v1, the standalone binary) works the same for this file.) Testing the
+actual preemption behavior (start a second client while the first is connected) still requires
+running a second `pptp-client` container manually alongside the compose stack, since compose
+only runs one instance of each service by default.

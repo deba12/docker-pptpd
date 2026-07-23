@@ -1,0 +1,38 @@
+# Integration test harness for SINGLE (single-client tunnel) mode.
+# Requires ../docker-pptp-client to exist as a sibling checkout.
+#
+# Usage:
+#   docker compose -f docker-compose.test.yml up -d --build
+#   docker compose -f docker-compose.test.yml logs -f
+#   docker compose -f docker-compose.test.yml down
+#
+# Both services use host networking (network_mode: host), same as manual
+# testing: the client dials 127.0.0.1 and ppp interfaces show up on the host.
+services:
+  pptpd-tun:
+    build: .
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/ppp:/dev/ppp
+    environment:
+      SINGLE: "1"
+      USER: test
+      PASS: test
+      REMOTE_IP: 172.31.255.100
+
+  pptp-client:
+    build: ../docker-pptp-client
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - SYS_ADMIN
+    devices:
+      - /dev/ppp:/dev/ppp
+    environment:
+      SERVER_IP: 127.0.0.1
+      USER: test
+      PASS: test
+    depends_on:
+      - pptpd-tun
