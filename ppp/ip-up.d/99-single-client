@@ -1,13 +1,18 @@
 #!/bin/sh
-# Runs on every ppp interface up event. In PTP_TUN mode, only one client
+# Runs on every ppp interface up event. In SINGLE mode, only one client
 # is expected at a time; kill any other running pppd session so a new
 # connection always preempts a stale/old one instead of being rejected.
-[ -n "${PTP_TUN}" ] || exit 0
+#
+# pppd's ip-up wrapper clears the environment before running scripts in
+# ip-up.d/ (see /etc/ppp/ip-up), so SINGLE (set at container start) is never
+# visible here - check a marker file the entrypoint leaves in SINGLE mode
+# instead of an env var.
+[ -f /etc/ppp/.single_mode ] || exit 0
 
 self="$PPPD_PID"
 for pid in $(pgrep -f '^(/usr/sbin/)?pppd'); do
     [ "$pid" = "$self" ] && continue
-    kill "$pid" 2>/dev/null && echo "PTP_TUN: killed previous pppd session (pid $pid)"
+    kill "$pid" 2>/dev/null && echo "SINGLE: killed previous pppd session (pid $pid)"
 done
 
 exit 0

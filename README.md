@@ -51,10 +51,10 @@ To authenticate use credentials provided in _chap-secrets_ file.
 * SUBNET - interface ppp0 inet addr. Default: 172.20.10.0/24
 * LOCAL_IP - pptpd local IP address. Default: 172.20.10.1
 * REMOTE_IP - pptpd remote IP address ranges. Default: 172.20.10.100-199
-* PTP_TUN - single-client tunnel mode (see below). Unset by default.
+* SINGLE - single-client tunnel mode (see below). Unset by default.
 
-## Single-client tunnel mode (PTP_TUN)
-Setting `PTP_TUN` (to any non-empty value) switches the container into a simple point-to-point
+## Single-client tunnel mode (SINGLE)
+Setting `SINGLE` (to any non-empty value) switches the container into a simple point-to-point
 tunnel mode intended for a single always-on client, with no NAT/routing setup involved:
 
 * No iptables rules are configured at all (no MASQUERADE, no TCPMSS clamping, no GRE rules).
@@ -62,10 +62,15 @@ tunnel mode intended for a single always-on client, with no NAT/routing setup in
 * `REMOTE_IP` must be a single address (not a range) - the container fails to start otherwise.
 * When a new client connects, any previously connected client is disconnected immediately, so
   reconnecting always succeeds instead of being rejected because the pool is full.
+* The client is always assigned the same `REMOTE_IP` on every (re)connect, and the server always
+  uses `LOCAL_IP` - neither address changes across reconnects.
+* Note: if you change `USER`'s chap-secrets entry from a prior *non*-`SINGLE` run while reusing
+  the same mounted `/etc/ppp` volume, delete that user's existing `chap-secrets` line first - the
+  entrypoint only sets the IP-pinning field for newly-created users, not existing ones.
 
 ````
 docker run -d --cap-add=NET_ADMIN --device=/dev/ppp --net=host \
-  -e PTP_TUN=1 -e USER={your user} -e PASS={your pass} -e REMOTE_IP=172.31.255.100 \
+  -e SINGLE=1 -e USER={your user} -e PASS={your pass} -e REMOTE_IP=172.31.255.100 \
   deba12/pptpd
 ````
 
