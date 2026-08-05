@@ -35,6 +35,16 @@ If you have fails, please try run the Docker container with --privileged
 docker run -d --cap-add=NET_ADMIN --device=/dev/ppp --net=host -e USER={your user} -e PASS={your pass} deba12/pptpd
 ````
 
+## Restricting which clients can connect
+To limit which client IPs are allowed to connect, set `ALLOWED_IPS`:
+````
+docker run -d --cap-add=NET_ADMIN --device=/dev/ppp --net=host \
+  -e USER={your user} -e PASS={your pass} \
+  -e ALLOWED_IPS="203.0.113.5,198.51.100.0/24" \
+  deba12/pptpd
+````
+Any client whose IP isn't in the list is rejected before authentication is even attempted.
+
 ## Internet access
 To access from the container to the Internet you need to enable IP forwarding on host system. You can try to get Docker to do this by adding the following command line option
 ````
@@ -52,6 +62,10 @@ To authenticate use credentials provided in _chap-secrets_ file.
 * LOCAL_IP - pptpd local IP address. Default: 172.20.10.1
 * REMOTE_IP - pptpd remote IP address ranges. Default: 172.20.10.100-199
 * SINGLE - single-client tunnel mode (see below). Unset by default.
+* ALLOWED_IPS - comma-separated list of client IPs/CIDRs allowed to connect (e.g.
+  `203.0.113.5,198.51.100.0/24`). Unset by default (unrestricted). Enforced via TCP Wrappers
+  (libwrap), so no iptables/nftables setup is needed. No container restart is needed to change
+  this - just recreate the container with a different value.
 
 ## Single-client tunnel mode (SINGLE)
 Setting `SINGLE` (to any non-empty value) switches the container into a simple point-to-point
