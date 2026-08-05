@@ -35,6 +35,12 @@ If you have fails, please try run the Docker container with --privileged
 docker run -d --cap-add=NET_ADMIN --device=/dev/ppp --net=host -e USER={your user} -e PASS={your pass} deba12/pptpd
 ````
 
+### Docker Compose
+A `docker-compose.yml` is included as a starting point:
+````
+docker compose up -d
+````
+
 ## Restricting which clients can connect
 To limit which client IPs are allowed to connect, set `ALLOWED_IPS`:
 ````

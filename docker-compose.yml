@@ -1,0 +1,30 @@
+# Example usage of deba12/pptpd. See README.md for details on each variable.
+#
+# Usage:
+#   docker compose up -d
+#   docker compose logs -f
+#   docker compose down
+services:
+  pptpd:
+    image: deba12/pptpd
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/ppp:/dev/ppp
+    volumes:
+      - pptpd:/etc/ppp
+    environment:
+      USER: user
+      PASS: pass
+      # SUBNET: 172.20.10.0/24
+      # LOCAL_IP: 172.20.10.1
+      # REMOTE_IP: 172.20.10.100-199
+      # Restrict which client IPs may connect (comma-separated IPs/CIDRs, unset = unrestricted)
+      # ALLOWED_IPS: 203.0.113.5,198.51.100.0/24
+      # Single-client point-to-point tunnel mode instead of a NAT gateway (see README)
+      # SINGLE: "1"
+    restart: unless-stopped
+
+volumes:
+  pptpd:
