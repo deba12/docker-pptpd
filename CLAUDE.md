@@ -16,9 +16,13 @@ and a pppd config file.
 
 ## Architecture
 
-- `Dockerfile` — installs `iptables`, `ppp`, `pptpd`, `busybox-syslogd` (replaces Debian's default
-  rsyslog so `-n` foreground logging works the way the entrypoint expects), and `procps` (for
-  `pgrep`/`pkill`) via apt, disables the `debug` line in `/etc/pptpd.conf`, removes the
+- `Dockerfile` — multi-stage. The `pptpd-build` stage rebuilds Debian's `pptpd` source package
+  from `apt-get source` with TCP Wrappers (libwrap) support actually working — see "Restricting
+  who can connect (libwrap)" below for why that's needed. The final stage installs `iptables`,
+  `ppp`, `busybox-syslogd` (replaces Debian's default rsyslog so `-n` foreground logging works the
+  way the entrypoint expects), `procps` (for `pgrep`/`pkill`), and `libwrap0` via apt, then
+  installs the custom-built `pptpd`/`bcrelay` `.deb`s copied in from the build stage instead of
+  `apt install pptpd`. It disables the `debug` line in `/etc/pptpd.conf`, removes the
   `busybox-syslogd` package's default `/etc/syslog.conf` (it routes messages to files under
   `/var/log/`, which silently overrides the entrypoint's `syslogd -O -` stdout flag — without
   deleting it, pptpd/pppd log lines never reach `docker logs`; this file didn't exist on the old
@@ -47,6 +51,10 @@ and a pppd config file.
     skip-if-exists check, switching a container between `SINGLE` and normal mode while reusing
     the same `chap-secrets` volume will **not** update an already-existing user's IP field —
     delete that user's line manually if the mode changes.
+  - Manages `pptpd:` lines in `/etc/hosts.allow`/`/etc/hosts.deny` (libwrap/TCP Wrappers) from the
+    `ALLOWED_IPS` env var — see "Restricting who can connect (libwrap)" below. Idempotent: any
+    existing `pptpd:` lines are stripped first, then re-added only if `ALLOWED_IPS` is set, so
+    unsetting it on a reused container correctly removes the restriction again.
   - Prints the effective `/etc/ppp/options.pptp` config.
   - If invoked with `pptpd_run` (the default `CMD`), starts `syslogd` then execs `pptpd --fg`;
     otherwise execs whatever command was passed (allows overriding the container command).
@@ -71,6 +79,9 @@ and a pppd config file.
 - `REMOTE_IP` — pptpd `remoteip` range (default `172.31.255.100-199`). In `SINGLE` mode this
   must be a single address, not a range.
 - `SINGLE` — single-client tunnel mode (any non-empty value enables it). Unset by default.
+- `ALLOWED_IPS` — comma-separated list of IPs/CIDRs allowed to connect (e.g.
+  `203.0.113.5,198.51.100.0/24`); unset (default) means unrestricted. See "Restricting who can
+  connect (libwrap)".
 
 Users are managed by editing the mounted `/etc/ppp/chap-secrets` file directly; no container
 restart is needed for user changes, only for `options.pptp` changes.
@@ -109,6 +120,38 @@ with two real PPTP client connections, using [docker-pptp-client](../docker-pptp
 - Separately: Debian's `/etc/ppp/ip-up` clears the environment before running `ip-up.d/` scripts,
   so `99-single-client` cannot see the `SINGLE` env var directly — it must check a marker file
   (`/etc/ppp/.single_mode`) that the entrypoint creates/removes instead.
+
+## Restricting who can connect (libwrap)
+
+pptpd has no IP allow/deny option of its own in `pptpd.conf` — Debian's binary package *is*
+built with `--with-libwrap` (TCP Wrappers) intent (`debian/rules` passes the flag), but on
+trixie the autoconf link check `configure.ac` uses to detect libwrap predates C89 prototypes
+(it calls `hosts_access()` with no arguments and no `tcpd.h` include — the comment in
+`configure.ac` even calls it a "black magic check"). GCC 14's default
+`-Werror=implicit-function-declaration` turns that into a hard compile error during the
+`configure` test itself, so the check silently reports "no" and the official `apt install pptpd`
+binary ends up with no libwrap support at all (verified via `ldd` — no `libwrap.so.0`), even
+though `/etc/hosts.allow`/`/etc/hosts.deny` config for it (service name `pptpd`) would otherwise
+work.
+
+The fix, done in the Dockerfile's `pptpd-build` stage, is only a compiler flag —
+`CFLAGS='-Wno-implicit-function-declaration' dpkg-buildpackage ...` — no source patch needed;
+this demotes that one check back to a warning so the autoconf test compiles, links, and correctly
+sets `HAVE_LIBWRAP`, and the resulting package genuinely respects `/etc/hosts.allow` /
+`/etc/hosts.deny` (`pptpd: <ip-or-CIDR>` / `pptpd: ALL`).
+
+The entrypoint writes these rules from the `ALLOWED_IPS` env var (comma-separated IPs/CIDRs) —
+see "Runtime configuration" above — rather than requiring manual edits to `/etc/hosts.allow` /
+`/etc/hosts.deny`, though editing those files directly (e.g. via a mounted volume) still works
+too, since libwrap re-reads both fresh on every incoming connection regardless of how they got
+there — no container restart needed either way.
+
+Verified end-to-end (real client via `docker-compose.test.yml`, plus an `LD_PRELOAD` hook around
+`hosts_access()` to confirm the actual runtime decision): with `pptpd: ALL` in `hosts.deny`, the
+control connection is silently dropped before pptpd even forks its per-call child (no `pptpd
+[client-ip]` process appears, nothing reaches `pppd`) — i.e. this happens at the TCP/PPTP control
+layer, before any authentication attempt, so it's a real access-control boundary and not just an
+auth gate.
 
 ## Testing changes
 

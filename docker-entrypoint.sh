@@ -74,6 +74,16 @@ if [ x"${USER}" != "x" -a x"${PASS}" != "x" ]; then
     fi
 fi
 
+# restrict which client IPs may connect at all, via TCP Wrappers (libwrap) - no
+# iptables/nftables needed. Re-evaluated on every connection, no restart required.
+sed -i '/^pptpd:/d' /etc/hosts.allow /etc/hosts.deny
+if [ -n "${ALLOWED_IPS}" ]; then
+    allowed_ips=$(echo "${ALLOWED_IPS}" | tr ',' ' ')
+    echo "pptpd: ${allowed_ips}" >> /etc/hosts.allow
+    echo "pptpd: ALL" >> /etc/hosts.deny
+    printf "Allowed client IPs: %s\n" "${allowed_ips}"
+fi
+
 printf "\n## PPTPD configuration ##\n"
 cat /etc/ppp/options.pptp
 printf "#########################\n\n"
